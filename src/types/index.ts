@@ -128,6 +128,7 @@ export interface Product {
   industrialCostCents: number;
   /** Lead time di produzione/riordino in giorni lavorativi. */
   leadTimeDays: number;
+  unitOfMeasure?: "PZ" | "MT";
   certifications: string[];
 }
 

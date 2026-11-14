@@ -1,4 +1,5 @@
 import type { CheckoutTotals, Company, Invoice, InvoiceLine, PaymentMethod, VatRegime } from "@/types";
+import { findProduct } from "@/data/catalog";
 import { SUPPLIER } from "@/data/companies";
 import { centsToDecimal } from "@/lib/money";
 
@@ -115,7 +116,7 @@ export function buildFatturaPaXml(invoice: Invoice): string {
         block("CodiceArticolo", [el("CodiceTipo", "SKU", 5), el("CodiceValore", l.sku, 5)], 4),
         el("Descrizione", l.description, 4),
         el("Quantita", `${l.quantity}.00`, 4),
-        el("UnitaMisura", l.sku.startsWith("VLK-TFS") ? "MT" : "PZ", 4),
+        el("UnitaMisura", findProduct(l.sku)?.unitOfMeasure ?? "PZ", 4),
         el("PrezzoUnitario", centsToDecimal(l.unitCents), 4),
         el("PrezzoTotale", centsToDecimal(l.totalCents), 4),
         el("AliquotaIVA", aliquota, 4),

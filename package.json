@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --import ./tests/register-alias.mjs --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "sync:schema": "node scripts/sync-prisma-schema.mjs",
     "check:schema": "node scripts/sync-prisma-schema.mjs --check",

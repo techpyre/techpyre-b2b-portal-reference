@@ -25,12 +25,6 @@ export function commissionRateFor(marginBp: number): number {
   return band ? band.rateBp : 0;
 }
 
-function unitBeforeOverride(product: Product, tier: PriceListTier, quantity: number): number {
-  const volumeTier = volumeTierFor(tier, quantity);
-  const factor = (1 - tier.contractDiscountBp / 10_000) * (1 - volumeTier.discountBp / 10_000);
-  return product.listPriceCents * factor;
-}
-
 /**
  * Valida uno sconto extra richiesto dall'agente: intero, entro il tetto
  * contrattuale e tale da preservare il margine industriale minimo.

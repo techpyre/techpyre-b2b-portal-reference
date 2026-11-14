@@ -102,6 +102,18 @@ function taxIds(company: Company): StripeTaxId[] {
   return [{ type: "eu_vat", value: company.vatNumber }];
 }
 
+function romeEndOfDaySeconds(isoDay: string): number {
+  const probe = new Date(`${isoDay}T12:00:00Z`);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Europe/Rome",
+    timeZoneName: "longOffset",
+  }).formatToParts(probe);
+  const gmtOffset = parts.find((p) => p.type === "timeZoneName")?.value ?? "GMT+01:00";
+  const match = /GMT([+-]\d{2}:\d{2})/.exec(gmtOffset);
+  const offset = match ? match[1] : "+01:00";
+  return Math.floor(new Date(`${isoDay}T23:59:59${offset}`).getTime() / 1000);
+}
+
 export function buildStripeEvents(input: StripeEventInput): [StripeCheckoutCompletedEvent, StripeInvoiceCreatedEvent] {
   const { orderCode, company, totals, paymentMethod, vatRegime, invoice, createdSeconds, idempotencyKey } = input;
   const stripeInvoiceId = stripeId("in");
@@ -170,7 +182,7 @@ export function buildStripeEvents(input: StripeEventInput): [StripeCheckoutCompl
     type: "checkout.session.completed",
   };
 
-  const dueSeconds = Math.floor(new Date(`${invoice.dueDate}T23:59:59+01:00`).getTime() / 1000);
+  const dueSeconds = romeEndOfDaySeconds(invoice.dueDate);
   const invoiceEvent: StripeInvoiceCreatedEvent = {
     id: stripeId("evt"),
     object: "event",

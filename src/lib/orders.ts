@@ -11,9 +11,10 @@ import type {
   Role,
   VatRegime,
 } from "@/types";
-import { COMPANIES } from "@/data/companies";
+import { COMPANIES, PRICE_LIST_TIERS } from "@/data/companies";
 import { INITIAL_STOCK, findProduct } from "@/data/catalog";
 import { can, isRole, ROLES } from "@/lib/rbac";
+import { validateOverride } from "@/lib/pricing";
 import { computeCheckout, overrideKey } from "@/lib/checkout";
 
 export const PAYMENT_METHODS: ReadonlyArray<{ id: PaymentMethod; label: string; detail: string; permission: Permission }> = [
@@ -109,10 +110,12 @@ export function parseOrderRequest(input: unknown): ParseResult {
     return { ok: false, message: "Il campo «lines» deve contenere da 1 a 100 righe." };
   }
   const lines: OrderRequestBody["lines"] = [];
+  const seenSkus = new Set<string>();
   for (const entry of raw.lines as unknown[]) {
     if (typeof entry !== "object" || entry === null) return { ok: false, message: "Riga ordine non valida." };
     const line = entry as Record<string, unknown>;
     const sku = typeof line.sku === "string" ? line.sku : "";
+    if (seenSkus.has(sku)) return { ok: false, message: `SKU duplicato nelle righe ordine: ${sku}.` };
     const quantity = typeof line.quantity === "number" ? line.quantity : NaN;
     const overrideDiscountBp = typeof line.overrideDiscountBp === "number" ? line.overrideDiscountBp : 0;
     if (!findProduct(sku)) return { ok: false, message: `SKU sconosciuto: ${sku || "(vuoto)"}.` };
@@ -122,6 +125,7 @@ export function parseOrderRequest(input: unknown): ParseResult {
     if (!Number.isInteger(overrideDiscountBp) || overrideDiscountBp < 0) {
       return { ok: false, message: `Override non valido per ${sku}.` };
     }
+    seenSkus.add(sku);
     lines.push({ sku, quantity, overrideDiscountBp });
   }
   return {
@@ -132,7 +136,22 @@ export function parseOrderRequest(input: unknown): ParseResult {
 
 export type OrderProcessingResult =
   | { httpStatus: 201; body: OrderAcceptedResponse }
-  | { httpStatus: 400 | 403; body: ApiErrorResponse };
+  | { httpStatus: 400 | 403 | 409 | 422; body: ApiErrorResponse };
+
+const MAX_IDEMPOTENCY_ENTRIES = 500;
+const idempotencyStore = new Map<string, { fingerprint: string; result: OrderProcessingResult }>();
+
+export function clearOrderIdempotencyCache(): void {
+  idempotencyStore.clear();
+}
+
+function cacheIdempotencyResult(key: string, fingerprint: string, result: OrderProcessingResult): void {
+  if (idempotencyStore.size >= MAX_IDEMPOTENCY_ENTRIES) {
+    const oldest = idempotencyStore.keys().next().value;
+    if (oldest !== undefined) idempotencyStore.delete(oldest);
+  }
+  idempotencyStore.set(key, { fingerprint, result });
+}
 
 /** Elaborazione server-side: autorizzazione deny-by-default e ricalcolo integrale dei prezzi. */
 export function processOrder(input: unknown, idempotencyKey: string): OrderProcessingResult {
@@ -140,6 +159,22 @@ export function processOrder(input: unknown, idempotencyKey: string): OrderProce
   if (!parsed.ok) {
     return { httpStatus: 400, body: { status: "error", error: "invalid_request", message: parsed.message } };
   }
+  const fingerprint = JSON.stringify(parsed.body);
+  const cached = idempotencyStore.get(idempotencyKey);
+  if (cached) {
+    if (cached.fingerprint !== fingerprint) {
+      return {
+        httpStatus: 409,
+        body: {
+          status: "error",
+          error: "idempotency_conflict",
+          message: "Chiave di idempotenza già utilizzata con un payload diverso.",
+        },
+      };
+    }
+    return cached.result;
+  }
+
   const { role, companyId, lines, vatRegime, paymentMethod } = parsed.body;
   const company = resolveCompany(role, companyId);
   if (company.id !== companyId) {
@@ -162,15 +197,26 @@ export function processOrder(input: unknown, idempotencyKey: string): OrderProce
     };
   }
 
+  const tier = PRICE_LIST_TIERS[company.priceListTier];
   const cart: CartMap = {};
   const overrides: OverrideMap = {};
   for (const l of lines) {
-    cart[l.sku] = (cart[l.sku] ?? 0) + l.quantity;
-    if (l.overrideDiscountBp > 0) overrides[overrideKey(company.id, l.sku)] = l.overrideDiscountBp;
+    const product = findProduct(l.sku)!;
+    if (l.overrideDiscountBp > 0) {
+      const check = validateOverride(product, tier, l.quantity, l.overrideDiscountBp);
+      if (!check.valid) {
+        return {
+          httpStatus: 422,
+          body: { status: "error", error: "override_rejected", message: check.reason },
+        };
+      }
+      overrides[overrideKey(company.id, l.sku)] = l.overrideDiscountBp;
+    }
+    cart[l.sku] = l.quantity;
   }
   const totals = computeCheckout({ cart, company, stock: INITIAL_STOCK, overrides, vatRegime });
 
-  return {
+  const result: OrderProcessingResult = {
     httpStatus: 201,
     body: {
       status: "accepted",
@@ -195,4 +241,6 @@ export function processOrder(input: unknown, idempotencyKey: string): OrderProce
       })),
     },
   };
+  cacheIdempotencyResult(idempotencyKey, fingerprint, result);
+  return result;
 }

@@ -1,10 +1,22 @@
 import { verifySignature } from "@/lib/stripe";
 import { apiError, json } from "@/lib/http";
 
+const MAX_PROCESSED_EVENTS = 1_000;
+const processedEvents = new Set<string>();
+
+function markProcessed(eventId: string): "processed" | "duplicate_ignored" {
+  if (processedEvents.has(eventId)) return "duplicate_ignored";
+  if (processedEvents.size >= MAX_PROCESSED_EVENTS) {
+    const oldest = processedEvents.values().next().value;
+    if (oldest !== undefined) processedEvents.delete(oldest);
+  }
+  processedEvents.add(eventId);
+  return "processed";
+}
+
 /**
- * Endpoint webhook Stripe: verifica la firma sul body grezzo PRIMA del parsing.
- * La sandbox non ha persistenza condivisa tra invocazioni serverless, per cui la
- * deduplica su `event.id` è dimostrata nel consumer client e documentata nello schema Prisma.
+ * Endpoint webhook Stripe: verifica la firma sul body grezzo prima del parsing JSON
+ * e deduplica gli eventi ripetuti sull'istanza corrente tramite `event.id`.
  */
 export async function POST(request: Request): Promise<Response> {
   const signature = request.headers.get("stripe-signature");
@@ -25,5 +37,13 @@ export async function POST(request: Request): Promise<Response> {
     return apiError(400, "invalid_event", "Struttura evento Stripe non riconosciuta.");
   }
 
-  return json({ received: true, signatureVerified: true, eventId: event.id, type: event.type, signedAt: check.timestamp });
+  const outcome = markProcessed(event.id);
+  return json({
+    received: true,
+    signatureVerified: true,
+    eventId: event.id,
+    type: event.type,
+    outcome,
+    signedAt: check.timestamp,
+  });
 }

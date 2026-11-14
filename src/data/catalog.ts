@@ -183,6 +183,7 @@ export const PRODUCTS: readonly Product[] = [
     listPriceCents: 4_850,
     industrialCostCents: 1_950,
     leadTimeDays: 4,
+    unitOfMeasure: "MT",
     certifications: ["SAE J517 100R13", "EN 856 4SH"],
   },
   {

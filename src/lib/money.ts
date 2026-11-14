@@ -50,7 +50,11 @@ export function formatBp(bp: number): string {
 
 /** Importo in formato FatturaPA / API: punto decimale, due cifre, nessun separatore migliaia. */
 export function centsToDecimal(cents: number): string {
-  const sign = cents < 0 ? "-" : "";
-  const abs = Math.abs(cents);
+  if (!Number.isFinite(cents)) {
+    throw new RangeError(`centsToDecimal expects a finite number, received ${cents}`);
+  }
+  const rounded = Math.round(cents);
+  const sign = rounded < 0 ? "-" : "";
+  const abs = Math.abs(rounded);
   return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
 }
