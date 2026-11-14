@@ -32,8 +32,8 @@ enum OrderStatus {
 }
 
 enum VatRegime {
-  ORDINARIA
-  ESENTE_ART8
+  ORDINARIA   @map("ordinaria")
+  ESENTE_ART8 @map("esente_art8")
 }
 
 enum WebhookOutcome {
@@ -98,6 +98,7 @@ model Product {
   listPriceCents      Int
   industrialCostCents Int
   leadTimeDays        Int
+  unitOfMeasure       String      @default("PZ") @db.VarChar(4)
   stockBergamo        Int         @default(0)
   stockBrescia        Int         @default(0)
   /// Optimistic locking: ogni decremento giacenza incrementa la versione.
