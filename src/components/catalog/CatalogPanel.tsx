@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useId, useMemo, useState } from "react";
-import { AlertCircle, Check, FileText, Minus, Plus, Search, Zap } from "lucide-react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { AlertCircle, Check, FileText, Minus, Plus, Search } from "lucide-react";
 import type { AvailabilityFilter, PriceListTier, Product, ProductCategory, StockMap } from "@/types";
 import { CATEGORIES, PRODUCTS } from "@/data/catalog";
 import { PRICE_LIST_TIERS } from "@/data/companies";
@@ -157,11 +157,32 @@ export function CatalogPanel() {
   const [availability, setAvailability] = useState<AvailabilityFilter>("all");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
-  // Micro-feature: Quick Order Bar
   const [quickSku, setQuickSku] = useState("");
   const [quickQty, setQuickQty] = useState(1);
   const [quickFeedback, setQuickFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const quickOrderBoxRef = useRef<HTMLDivElement>(null);
+  const quickFeedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onPointerDown = (e: MouseEvent) => {
+      if (quickOrderBoxRef.current && !quickOrderBoxRef.current.contains(e.target as Node)) {
+        setSuggestionsOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSuggestionsOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      if (quickFeedbackTimerRef.current !== null) {
+        window.clearTimeout(quickFeedbackTimerRef.current);
+      }
+    };
+  }, []);
 
   const searchId = useId();
   const categoryId = useId();
@@ -204,7 +225,6 @@ export function CatalogPanel() {
     setAvailability("all");
   };
 
-  // Autocomplete suggestions per Quick SKU Add
   const skuSuggestions = useMemo(() => {
     const query = quickSku.trim().toUpperCase();
     if (query.length < 2) return [];
@@ -216,7 +236,9 @@ export function CatalogPanel() {
   const handleQuickAdd = (skuOverride?: string) => {
     const target = (skuOverride || quickSku).trim().toUpperCase();
     if (!target) return;
-    const match = PRODUCTS.find((p) => p.sku.toUpperCase() === target || p.sku.toUpperCase().includes(target));
+    const match =
+      PRODUCTS.find((p) => p.sku.toUpperCase() === target) ??
+      PRODUCTS.find((p) => p.sku.toUpperCase().includes(target));
     if (!match) {
       setQuickFeedback({ type: "error", message: `Articolo SKU «${target}» non a catalogo.` });
       return;
@@ -232,7 +254,13 @@ export function CatalogPanel() {
     setQuickSku("");
     setQuickQty(1);
     setSuggestionsOpen(false);
-    setTimeout(() => setQuickFeedback(null), 3500);
+    if (quickFeedbackTimerRef.current !== null) {
+      window.clearTimeout(quickFeedbackTimerRef.current);
+    }
+    quickFeedbackTimerRef.current = window.setTimeout(() => {
+      quickFeedbackTimerRef.current = null;
+      setQuickFeedback(null);
+    }, 3500);
   };
 
   return (
@@ -249,11 +277,9 @@ export function CatalogPanel() {
             </p>
           </div>
 
-          {/* Quick SKU Add Bar (Micro-feature B2B) */}
           <div className="mb-3 rounded border border-line-strong bg-panel-2/70 p-2.5 sm:p-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-1.5">
-                <Zap aria-hidden className="size-4 text-amber" />
                 <span className="text-xs font-semibold uppercase tracking-wider text-fg">
                   Aggiunta Rapida SKU
                 </span>
@@ -285,7 +311,7 @@ export function CatalogPanel() {
               }}
               className="mt-2 flex flex-wrap items-center gap-2"
             >
-              <div className="relative flex-1 min-w-[14rem]">
+              <div ref={quickOrderBoxRef} className="relative flex-1 min-w-[14rem]">
                 <label htmlFor={quickSkuId} className="sr-only">
                   Codice SKU articolo
                 </label>
@@ -586,7 +612,6 @@ export function CatalogPanel() {
         )}
       </section>
 
-      {/* Datasheet Modal (Micro-feature B2B) */}
       <DatasheetModal
         product={selectedProduct}
         onClose={() => setSelectedProduct(null)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useReducer, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 import type {
   CartMap,
   CheckoutTotals,
@@ -213,41 +213,81 @@ export function PortalProvider({ children }: { children: ReactNode }) {
     (sku: string) => state.overrides[overrideKey(companyId, sku)] ?? 0,
     [state.overrides, companyId],
   );
+  const sdiTimersRef = useRef<Set<number>>(new Set());
+
+  const clearPendingSdiTimers = useCallback(() => {
+    for (const id of sdiTimersRef.current) window.clearTimeout(id);
+    sdiTimersRef.current.clear();
+  }, []);
+
+  useEffect(() => clearPendingSdiTimers, [clearPendingSdiTimers]);
+
   const setVatRegime = useCallback((regime: VatRegime) => dispatch({ type: "SET_VAT", regime }), []);
   const setPaymentMethod = useCallback((method: PaymentMethod) => dispatch({ type: "SET_PAYMENT", method }), []);
   const commitEmission = useCallback((result: OrderEmissionResult) => {
     dispatch({ type: "COMMIT_EMISSION", result, receivedAt: new Date() });
-    window.setTimeout(() => dispatch({ type: "SDI_DELIVERED", invoiceId: result.invoice.id }), 4_000);
+    const timerId = window.setTimeout(() => {
+      sdiTimersRef.current.delete(timerId);
+      dispatch({ type: "SDI_DELIVERED", invoiceId: result.invoice.id });
+    }, 4_000);
+    sdiTimersRef.current.add(timerId);
   }, []);
   const replayWebhook = useCallback(
     (webhook: SignedWebhook, orderCode: string, cid: CompanyId) =>
       dispatch({ type: "REPLAY", webhook, orderCode, companyId: cid, receivedAt: new Date() }),
     [],
   );
-  const resetSandbox = useCallback(() => dispatch({ type: "RESET" }), []);
+  const resetSandbox = useCallback(() => {
+    clearPendingSdiTimers();
+    dispatch({ type: "RESET" });
+  }, [clearPendingSdiTimers]);
 
-  const value: PortalContextValue = {
-    role,
-    company,
-    setRole,
-    setCompany,
-    state,
-    totals,
-    activeOverrides,
-    effectivePayment,
-    effectiveVatRegime,
-    allowedPayments,
-    setQty,
-    removeLine,
-    clearCart,
-    setOverride,
-    overrideFor,
-    setVatRegime,
-    setPaymentMethod,
-    commitEmission,
-    replayWebhook,
-    resetSandbox,
-  };
+  const value = useMemo<PortalContextValue>(
+    () => ({
+      role,
+      company,
+      setRole,
+      setCompany,
+      state,
+      totals,
+      activeOverrides,
+      effectivePayment,
+      effectiveVatRegime,
+      allowedPayments,
+      setQty,
+      removeLine,
+      clearCart,
+      setOverride,
+      overrideFor,
+      setVatRegime,
+      setPaymentMethod,
+      commitEmission,
+      replayWebhook,
+      resetSandbox,
+    }),
+    [
+      role,
+      company,
+      setRole,
+      setCompany,
+      state,
+      totals,
+      activeOverrides,
+      effectivePayment,
+      effectiveVatRegime,
+      allowedPayments,
+      setQty,
+      removeLine,
+      clearCart,
+      setOverride,
+      overrideFor,
+      setVatRegime,
+      setPaymentMethod,
+      commitEmission,
+      replayWebhook,
+      resetSandbox,
+    ],
+  );
 
   return <PortalContext.Provider value={value}>{children}</PortalContext.Provider>;
 }

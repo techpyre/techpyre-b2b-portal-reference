@@ -11,6 +11,15 @@ import { usePortal } from "@/components/PortalProvider";
 import { GuardedButton } from "@/components/rbac/Guarded";
 import { EmissionModal } from "@/components/order/EmissionModal";
 
+function csvTextCell(raw: string): string {
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function csvQuotedCell(raw: string): string {
+  return `"${raw.replace(/"/g, '""')}"`;
+}
+
 function Row({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: "ok" | "muted" }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-0.5">
@@ -83,23 +92,24 @@ export function CartPanel() {
           ? `BG ${allocation.fromBG} + BS ${allocation.fromBS} (${allocation.leadTimeDays} gg)`
           : `BG ${allocation.fromBG} + BS ${allocation.fromBS} (${allocation.backorder} pz riordino, ${allocation.leadTimeDays} gg)`;
 
+      const unitNetMillesimal = `${(quote.exactNetUnitPriceCents / 100).toFixed(3)} €`;
       csvRows.push(
         [
-          `"${product.sku}"`,
-          `"${product.name.replace(/"/g, '""')}"`,
+          csvTextCell(product.sku),
+          csvTextCell(product.name),
           quote.quantity,
-          `"${centsToDecimal(quote.listUnitCents)} €"`,
-          `"-${formatBp(quote.compoundDiscountBp)}"`,
-          `"${centsToDecimal(Math.round(quote.exactNetUnitPriceCents * 10) / 10)} €"`,
-          `"${centsToDecimal(quote.lineNetCents)} €"`,
-          `"${allocText}"`,
+          csvQuotedCell(`${centsToDecimal(quote.listUnitCents)} €`),
+          csvQuotedCell(`-${formatBp(quote.compoundDiscountBp)}`),
+          csvQuotedCell(unitNetMillesimal),
+          csvQuotedCell(`${centsToDecimal(quote.lineNetCents)} €`),
+          csvTextCell(allocText),
         ].join(";")
       );
     }
 
     csvRows.push("");
     csvRows.push(`"Riepilogo Preventivo / Ordine";"";"";"";"";"";"";""`);
-    csvRows.push(`"Cliente: ${company.legalName} (P.IVA ${company.vatNumber})";"";"";"";"";"";"";""`);
+    csvRows.push(`${csvTextCell(`Cliente: ${company.legalName} (P.IVA ${company.vatNumber})`)};"";"";"";"";"";"";""`);
     csvRows.push(`"Totale Merce Listino";"";"";"";"";"";"${centsToDecimal(totals.listTotalCents)} €";""`);
     csvRows.push(`"Totale Sconti";"";"";"";"";"";"-${centsToDecimal(totals.savingsCents)} €";""`);
     csvRows.push(`"Imponibile Merce";"";"";"";"";"";"${centsToDecimal(totals.taxableGoodsCents)} €";""`);
@@ -121,7 +131,7 @@ export function CartPanel() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (

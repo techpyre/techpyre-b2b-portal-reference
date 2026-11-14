@@ -124,6 +124,16 @@ export function EmissionModal({ onClose }: { onClose: () => void }) {
     if (accepted.totals.grandTotalCents !== snapshot.totals.grandTotalCents) {
       return fail("server", `Totali divergenti: server ${formatEUR(accepted.totals.grandTotalCents)} ≠ client ${formatEUR(snapshot.totals.grandTotalCents)}`);
     }
+    const serverBySku = new Map(accepted.lines.map((l) => [l.sku, l]));
+    const linesMatch =
+      accepted.lines.length === snapshot.totals.lines.length &&
+      snapshot.totals.lines.every((l) => {
+        const srv = serverBySku.get(l.product.sku);
+        return srv !== undefined && srv.quantity === l.quote.quantity && srv.lineNetCents === l.quote.lineNetCents;
+      });
+    if (!linesMatch) {
+      return fail("server", "Righe ordine ricalcolate dal server non coerenti con il riepilogo.");
+    }
     update("server", {
       status: "done",
       detail: `HTTP 201 · ${accepted.orderCode} · totale verificato ${formatEUR(accepted.totals.grandTotalCents)}`,
@@ -169,7 +179,9 @@ export function EmissionModal({ onClose }: { onClose: () => void }) {
 
     const signed = await timed("sign", () => Promise.all(events.map((e, i) => signEvent(e, createdSeconds + i))));
     setWebhooks(signed);
-    update("sign", { status: "done", detail: `v1=${signed[0].signatureHeader.split("v1=")[1].slice(0, 16)}… · verifica locale ${signed.every((s) => s.verified) ? "OK" : "KO"}` });
+    const sigMatch = /v1=([a-f0-9]+)/i.exec(signed[0].signatureHeader);
+    const sigPreview = sigMatch ? sigMatch[1].slice(0, 16) : "missing";
+    update("sign", { status: "done", detail: `v1=${sigPreview}… · verifica locale ${signed.every((s) => s.verified) ? "OK" : "KO"}` });
 
     try {
       const deliveries = await timed("deliver", () =>

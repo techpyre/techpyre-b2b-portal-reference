@@ -193,3 +193,18 @@
     transition: none;
   }
 }
+
+@media print {
+  header,
+  footer,
+  nav,
+  aside,
+  #cart-bar,
+  button {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

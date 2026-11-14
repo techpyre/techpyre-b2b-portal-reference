@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { Check, FileText, Printer, X } from "lucide-react";
+import { useEffect } from "react";
+import { Printer, X } from "lucide-react";
 import type { Product } from "@/types";
 import { formatEUR } from "@/lib/money";
 
@@ -11,8 +11,6 @@ interface DatasheetModalProps {
 }
 
 export function DatasheetModal({ product, onClose }: DatasheetModalProps) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!product) return;
     const onKey = (e: KeyboardEvent) => {
@@ -43,7 +41,6 @@ export function DatasheetModal({ product, onClose }: DatasheetModalProps) {
       />
 
       <div
-        ref={dialogRef}
         className="relative z-10 flex max-h-[92dvh] w-full max-w-2xl flex-col rounded-lg border border-line bg-panel shadow-2xl overflow-hidden"
       >
         {/* Header del documento tecnico */}
