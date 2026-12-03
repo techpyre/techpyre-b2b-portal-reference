@@ -117,41 +117,43 @@ function EndpointCard({ doc }: { doc: ApiEndpointDoc }) {
       </header>
 
       <details className="group px-4 pb-3" open={result !== null}>
-        <summary className="cursor-pointer text-[13px] text-dim hover:text-fg">{result ? "Risposta" : "Parametri ed esempi"}</summary>
+        <summary className="inline-flex min-h-8 cursor-pointer items-center text-[13px] text-dim hover:text-fg">{result ? "Risposta" : "Parametri ed esempi"}</summary>
         <div className="mt-2 grid gap-3 lg:grid-cols-2">
           <div className="min-w-0 space-y-2">
             <p className="text-[13px] leading-relaxed text-muted">{doc.description}</p>
-            <table className="w-full text-[13px]">
-              <caption className="sr-only">Parametri di {doc.path}</caption>
-              <thead className="text-xs text-dim">
-                <tr>
-                  <th scope="col" className="py-1 text-left font-medium">
-                    Parametro
-                  </th>
-                  <th scope="col" className="py-1 text-left font-medium">
-                    In
-                  </th>
-                  <th scope="col" className="py-1 text-left font-medium">
-                    Tipo
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {doc.parameters.map((p) => (
-                  <tr key={p.name} className="border-t border-line align-top">
-                    <td className="py-1.5 pr-2">
-                      <span className="mono text-xs text-fg">
-                        {p.name}
-                        {p.required && <span className="text-amber">*</span>}
-                      </span>
-                      <span className="block text-xs text-dim">{p.description}</span>
-                    </td>
-                    <td className="mono py-1.5 pr-2 text-xs text-muted">{p.location}</td>
-                    <td className="mono py-1.5 text-xs text-info">{p.type}</td>
+            <div className="scrollbar-thin overflow-x-auto">
+              <table className="w-full text-[13px]">
+                <caption className="sr-only">Parametri di {doc.path}</caption>
+                <thead className="text-xs text-dim">
+                  <tr>
+                    <th scope="col" className="py-1 text-left font-medium">
+                      Parametro
+                    </th>
+                    <th scope="col" className="py-1 text-left font-medium">
+                      In
+                    </th>
+                    <th scope="col" className="py-1 text-left font-medium">
+                      Tipo
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {doc.parameters.map((p) => (
+                    <tr key={p.name} className="border-t border-line align-top">
+                      <td className="py-1.5 pr-2">
+                        <span className="mono text-xs text-fg">
+                          {p.name}
+                          {p.required && <span className="text-amber">*</span>}
+                        </span>
+                        <span className="block text-xs text-dim">{p.description}</span>
+                      </td>
+                      <td className="mono py-1.5 pr-2 text-xs text-muted">{p.location}</td>
+                      <td className="mono py-1.5 text-xs text-info">{p.type}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
             {doc.requestExample && <CodeBlock code={doc.requestExample} language="json" label={`Esempio richiesta ${doc.path}`} className="max-h-56" />}
           </div>
           <div className="min-w-0 space-y-2">
@@ -208,12 +210,12 @@ export function ArchitecturePanel() {
       {/* Policy di Calcolo Prezzi B2B e Arrotondamento FatturaPA */}
       <section aria-labelledby="pricing-policy-title" className="rounded-md border border-line bg-panel">
         <div className="border-b border-line px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-amber/15 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-amber">
-              Regole Contabili ERP
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded bg-amber/15 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-amber-soft">
+              Regole contabili ERP
             </span>
             <h2 id="pricing-policy-title" className="text-base font-semibold text-fg">
-              Policy di Calcolo Prezzi: Sconto a Cascata e Sub-Cent FatturaPA
+              Regole di calcolo prezzi: sconto a cascata e precisione FatturaPA
             </h2>
           </div>
           <p className="mt-1 text-[13px] text-dim">
@@ -225,28 +227,28 @@ export function ArchitecturePanel() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded border border-line bg-panel-2 p-3.5 space-y-1.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">
-                1. Sconto a Cascata (Compound Discount)
+                1. Sconto a cascata
               </h3>
               <p className="text-xs text-muted">
                 Nel commercio B2B gli sconti non si sommano aritmeticamente, ma si applicano in cascata moltiplicando i coefficienti netti:
               </p>
-              <div className="mono rounded bg-panel p-2.5 text-xs text-fg">
+              <div className="mono scrollbar-thin overflow-x-auto rounded bg-panel p-2.5 text-xs text-fg">
                 Moltiplicatore = (1 − scontoContratto) × (1 − scontoVolume) × (1 − scontoOverride)
               </div>
               <p className="text-xs text-dim">
                 Es. Contratto 10% + Scaglione 50+ pz al 15%: <br />
-                <span className="text-fg font-medium">(1 − 0,10) × (1 − 0,15) = 0,90 × 0,85 = 0,765 → Sconto combinato −23,5%</span> (non arrotondamenti arbitrari).
+                <span className="text-fg font-medium">(1 − 0,10) × (1 − 0,15) = 0,90 × 0,85 = 0,765 → Sconto combinato −23,5%</span> (senza arrotondamenti intermedi).
               </p>
             </div>
 
             <div className="rounded border border-line bg-panel-2 p-3.5 space-y-1.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">
-                2. Preservazione Sub-Cent e Totale Riga
+                2. Precisione sul prezzo unitario e totale riga
               </h3>
               <p className="text-xs text-muted">
                 I prezzi unitari intermedi conservano la precisione a virgola mobile senza arrotondamenti prematuri ai 2 decimali:
               </p>
-              <div className="mono rounded bg-panel p-2.5 text-xs text-fg">
+              <div className="mono scrollbar-thin overflow-x-auto rounded bg-panel p-2.5 text-xs text-fg">
                 totaleRigaCents = Math.round(prezzoUnitarioEsattoCents × quantita)
               </div>
               <p className="text-xs text-dim">
@@ -257,27 +259,27 @@ export function ArchitecturePanel() {
 
           <div className="rounded border border-line-strong bg-panel p-3.5 space-y-2">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-fg">
-              Verifica Contabile Certificata: 60 pz di VLK-RAC-2353-12L
+              Esempio di quadratura: 60 pz di VLK-RAC-2353-12L
             </h3>
             <div className="grid gap-2 text-xs sm:grid-cols-4">
               <div className="rounded bg-panel-2 p-2">
-                <span className="text-dim block">Listino Unitario</span>
+                <span className="text-dim block">Listino unitario</span>
                 <span className="num text-sm font-semibold text-fg">6,80 €</span>
               </div>
               <div className="rounded bg-panel-2 p-2">
-                <span className="text-dim block">Prezzo Netto Esatto</span>
+                <span className="text-dim block">Prezzo netto esatto</span>
                 <span className="num text-sm font-semibold text-fg">5,202 €</span>
-                <span className="text-[10px] text-dim block">6,80 × 0,765</span>
+                <span className="text-xs text-dim block">6,80 × 0,765</span>
               </div>
               <div className="rounded bg-panel-2 p-2">
-                <span className="text-dim block">Totale Riga (60 pz)</span>
+                <span className="text-dim block">Totale riga (60 pz)</span>
                 <span className="num text-sm font-semibold text-ok">312,12 €</span>
-                <span className="text-[10px] text-dim block">round(5,202 × 60)</span>
+                <span className="text-xs text-dim block">round(5,202 × 60)</span>
               </div>
               <div className="rounded bg-panel-2 p-2">
-                <span className="text-dim block">Risparmio Netto</span>
+                <span className="text-dim block">Risparmio netto</span>
                 <span className="num text-sm font-semibold text-fg">95,88 €</span>
-                <span className="text-[10px] text-dim block">408,00 − 312,12</span>
+                <span className="text-xs text-dim block">408,00 − 312,12</span>
               </div>
             </div>
             <p className="text-[11px] text-dim">

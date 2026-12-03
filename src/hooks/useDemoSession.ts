@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { CompanyId, Role } from "@/types";
 import { isRole, ROLES } from "@/lib/rbac";
 import { isCompanyId } from "@/lib/orders";
@@ -15,6 +15,8 @@ const EVENT = "valkiria:session";
 const STORAGE_ROLE = "valkiria.role";
 const STORAGE_COMPANY = "valkiria.company";
 const SERVER_SNAPSHOT = "buyer|lario";
+let memoryRole: Role | null = null;
+let memoryCompany: CompanyId | null = null;
 
 export interface DemoSession {
   role: Role;
@@ -41,7 +43,7 @@ function getSnapshot(): string {
   const params = new URLSearchParams(window.location.search);
   const urlRole = params.get("role");
   const storedRole = safeStorageGet(STORAGE_ROLE);
-  const role: Role = isRole(urlRole) ? urlRole : isRole(storedRole) ? storedRole : "buyer";
+  const role: Role = isRole(urlRole) ? urlRole : isRole(storedRole) ? storedRole : (memoryRole ?? "buyer");
   const def = ROLES[role];
   let companyId: CompanyId = def.defaultCompanyId;
   if (def.canSwitchCompany) {
@@ -49,6 +51,7 @@ function getSnapshot(): string {
     const storedCompany = safeStorageGet(STORAGE_COMPANY);
     if (isCompanyId(urlCompany)) companyId = urlCompany;
     else if (isCompanyId(storedCompany)) companyId = storedCompany;
+    else if (memoryCompany) companyId = memoryCompany;
   }
   return `${role}|${companyId}`;
 }
@@ -72,8 +75,12 @@ function writeSession(role: Role, companyId: CompanyId): void {
   if (ROLES[role].canSwitchCompany) url.searchParams.set("company", companyId);
   else url.searchParams.delete("company");
   window.history.replaceState(window.history.state, "", url);
+  memoryRole = role;
   safeStorageSet(STORAGE_ROLE, role);
-  if (ROLES[role].canSwitchCompany) safeStorageSet(STORAGE_COMPANY, companyId);
+  if (ROLES[role].canSwitchCompany) {
+    memoryCompany = companyId;
+    safeStorageSet(STORAGE_COMPANY, companyId);
+  }
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -85,6 +92,15 @@ export function useDemoSession(): DemoSession & {
   const [roleRaw, companyRaw] = snapshot.split("|");
   const role: Role = isRole(roleRaw) ? roleRaw : "buyer";
   const companyId: CompanyId = isCompanyId(companyRaw) ? companyRaw : ROLES[role].defaultCompanyId;
+
+  useEffect(() => {
+    memoryRole = role;
+    safeStorageSet(STORAGE_ROLE, role);
+    if (ROLES[role].canSwitchCompany) {
+      memoryCompany = companyId;
+      safeStorageSet(STORAGE_COMPANY, companyId);
+    }
+  }, [role, companyId]);
 
   const setRole = useCallback(
     (next: Role) => {

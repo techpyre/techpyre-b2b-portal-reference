@@ -227,6 +227,7 @@ export interface InvoiceLine {
   description: string;
   quantity: number;
   unitCents: number;
+  exactUnitCents?: number;
   totalCents: number;
 }
 

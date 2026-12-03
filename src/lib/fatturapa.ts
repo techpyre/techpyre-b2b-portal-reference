@@ -45,6 +45,7 @@ export function buildInvoice(input: InvoiceInput): Invoice {
     description: l.product.name,
     quantity: l.quote.quantity,
     unitCents: l.quote.netUnitCents,
+    exactUnitCents: l.quote.exactNetUnitPriceCents,
     totalCents: l.quote.lineNetCents,
   }));
   const sdiDigits = crypto.getRandomValues(new Uint32Array(2));
@@ -95,6 +96,15 @@ function vatNumberCode(vat: string): string {
   return vat.replace(/^IT/, "");
 }
 
+/** Prezzo unitario FatturaPA (Amount8DecimalType: da 2 a 8 cifre decimali). */
+export function unitPriceToDecimal(cents: number): string {
+  if (!Number.isFinite(cents)) {
+    throw new RangeError(`unitPriceToDecimal expects a finite number, received ${cents}`);
+  }
+  const euros = Math.abs(cents) < 1e-9 ? 0 : cents / 100;
+  return euros.toFixed(8).replace(/(\.\d{2,}?)0+$/, "$1");
+}
+
 /**
  * Tracciato FatturaPA FPR12 (fattura tra privati, versione 1.2.x) — sottoinsieme
  * plausibile dei blocchi obbligatori, con natura N3.5 per la dichiarazione d'intento
@@ -117,7 +127,7 @@ export function buildFatturaPaXml(invoice: Invoice): string {
         el("Descrizione", l.description, 4),
         el("Quantita", `${l.quantity}.00`, 4),
         el("UnitaMisura", findProduct(l.sku)?.unitOfMeasure ?? "PZ", 4),
-        el("PrezzoUnitario", centsToDecimal(l.unitCents), 4),
+        el("PrezzoUnitario", unitPriceToDecimal(l.exactUnitCents ?? l.unitCents), 4),
         el("PrezzoTotale", centsToDecimal(l.totalCents), 4),
         el("AliquotaIVA", aliquota, 4),
         ...natura,

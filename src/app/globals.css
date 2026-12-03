@@ -10,6 +10,7 @@
   --color-panel-2: #f7f8fa;
   --color-line: #e2e5ea;
   --color-line-strong: #c9ced7;
+  --color-control-border: #858d9b;
   --color-fg: #14181f;
   --color-muted: #4a5260;
   --color-dim: #697180;
@@ -61,7 +62,6 @@
   /* Numeri: sans con cifre tabulari (prezzi, quantità, giacenze) */
   .num {
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
   }
 
   /* Codici articolo, ID tecnici */
@@ -78,6 +78,7 @@
     --color-panel-2: #1f2937;
     --color-line: #263040;
     --color-line-strong: #374151;
+    --color-control-border: #64748b;
     --color-fg: #e6e8ec;
     --color-muted: #a8b0bd;
     --color-dim: #8b94a3;
@@ -134,10 +135,15 @@
     opacity: 0;
     transition: opacity 120ms ease, transform 120ms ease;
   }
-  .tip:hover > .tip-body,
   .tip:focus-within > .tip-body {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+  @media (hover: hover) {
+    .tip:hover > .tip-body {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
   }
 
   .step-enter {
@@ -198,10 +204,17 @@
   header,
   footer,
   nav,
-  aside,
   #cart-bar,
   button {
     display: none !important;
+  }
+  #cart-panel {
+    position: static !important;
+    visibility: visible !important;
+    transform: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
   }
   body {
     background: #ffffff !important;

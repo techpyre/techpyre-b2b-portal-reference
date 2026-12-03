@@ -27,13 +27,25 @@ export async function POST(request: Request): Promise<Response> {
   const check = await verifySignature(raw, signature);
   if (!check.valid) return apiError(400, "signature_invalid", check.reason);
 
-  let event: { id?: unknown; type?: unknown };
+  let parsed: unknown;
   try {
-    event = JSON.parse(raw) as { id?: unknown; type?: unknown };
+    parsed = JSON.parse(raw);
   } catch {
     return apiError(400, "invalid_json", "Payload non è JSON valido.");
   }
-  if (typeof event.id !== "string" || !event.id.startsWith("evt_") || typeof event.type !== "string") {
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return apiError(400, "invalid_event", "Struttura evento Stripe non riconosciuta.");
+  }
+  const event = parsed as { id?: unknown; type?: unknown };
+  if (
+    typeof event.id !== "string" ||
+    !event.id.startsWith("evt_") ||
+    event.id.length < 6 ||
+    event.id.length > 128 ||
+    typeof event.type !== "string" ||
+    event.type.length === 0 ||
+    event.type.length > 128
+  ) {
     return apiError(400, "invalid_event", "Struttura evento Stripe non riconosciuta.");
   }
 

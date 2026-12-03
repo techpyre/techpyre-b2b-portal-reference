@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronUp, Download, Lock, Printer, Send, ShoppingCart, Trash2, TriangleAlert, Truck, X } from "lucide-react";
 import { centsToDecimal, formatBp, formatEUR, formatUnitPrice } from "@/lib/money";
@@ -46,6 +46,8 @@ export function CartPanel() {
   } = usePortal();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [emitOpen, setEmitOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeDrawerBtnRef = useRef<HTMLButtonElement>(null);
   const exemptId = useId();
   const lineCount = totals.lines.length;
   const canEdit = can(role, "cart:edit");
@@ -54,8 +56,33 @@ export function CartPanel() {
 
   useEffect(() => {
     if (!drawerOpen) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeDrawerBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
+      if (e.key === "Escape") {
+        setDrawerOpen(false);
+        return;
+      }
+      if (e.key === "Tab" && drawerRef.current) {
+        const candidates = drawerRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        );
+        const focusables = Array.from(candidates).filter((el) => el.getClientRects().length > 0);
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (!(active instanceof Node) || !drawerRef.current.contains(active)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && active === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -63,6 +90,7 @@ export function CartPanel() {
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
+      opener?.focus();
     };
   }, [drawerOpen]);
 
@@ -164,10 +192,11 @@ export function CartPanel() {
 
       <aside
         id="cart-panel"
+        ref={drawerRef}
         aria-labelledby="cart-title"
         role={drawerOpen ? "dialog" : undefined}
         aria-modal={drawerOpen ? true : undefined}
-        className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-xl border border-b-0 border-line bg-panel shadow-2xl transition-transform duration-200 xl:visible xl:sticky xl:inset-auto xl:top-4 xl:z-0 xl:max-h-[calc(100dvh-2rem)] xl:max-w-none xl:translate-y-0 xl:self-start xl:rounded-md xl:border-b xl:shadow-none ${
+        className={`fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[88dvh] w-full max-w-xl flex-col rounded-t-xl border border-b-0 border-line bg-panel shadow-2xl transition-transform duration-200 motion-reduce:transition-none xl:visible xl:sticky xl:inset-auto xl:top-4 xl:z-0 xl:max-h-[calc(100dvh-2rem)] xl:max-w-none xl:translate-y-0 xl:self-start xl:rounded-md xl:border-b xl:shadow-none ${
           drawerOpen ? "visible translate-y-0" : "invisible translate-y-full"
         }`}
       >
@@ -186,6 +215,7 @@ export function CartPanel() {
               </button>
             )}
             <button
+              ref={closeDrawerBtnRef}
               type="button"
               onClick={() => setDrawerOpen(false)}
               className="grid size-11 place-items-center rounded text-muted hover:bg-panel-2 hover:text-fg xl:hidden"
@@ -270,7 +300,7 @@ export function CartPanel() {
                       checked={checked}
                       disabled={!allowed}
                       onChange={() => setPaymentMethod(m.id)}
-                      className="size-4 accent-[#14181f]"
+                      className="size-4 accent-fg"
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block text-fg">{m.label}</span>
@@ -291,9 +321,10 @@ export function CartPanel() {
               <input
                 id={exemptId}
                 type="checkbox"
-                className="mt-0.5 size-4 accent-[#14181f]"
+                className="mt-0.5 size-4 accent-fg"
                 checked={effectiveVatRegime === "esente_art8"}
                 aria-disabled={!exemptAvailable}
+                aria-describedby={!exemptAvailable ? `${exemptId}-tip` : undefined}
                 onChange={(e) => {
                   if (!exemptAvailable) return;
                   setVatRegime(e.target.checked ? "esente_art8" : "ordinaria");
@@ -307,7 +338,7 @@ export function CartPanel() {
               </span>
             </label>
             {!exemptAvailable && (
-              <span role="tooltip" className="tip-body rounded border border-line bg-panel px-2.5 py-2 text-xs text-fg shadow-lg">
+              <span id={`${exemptId}-tip`} role="tooltip" className="tip-body rounded border border-line bg-panel px-2.5 py-2 text-xs text-fg shadow-lg">
                 {canExempt ? "Il cliente non ha una dichiarazione d'intento" : deniedReason(role, "tax:exemption_declare")}
               </span>
             )}
@@ -353,21 +384,21 @@ export function CartPanel() {
               type="button"
               onClick={exportCsv}
               disabled={lineCount === 0}
-              className="flex h-9 items-center justify-center gap-1.5 rounded border border-line-strong bg-panel px-2 text-xs font-medium text-fg hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center justify-center gap-1.5 rounded border border-control-border bg-panel px-2 text-xs font-medium text-fg hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40"
               title="Scarica preventivo in formato CSV compatibile Excel / ERP"
             >
-              <Download className="size-3.5 text-muted" />
+              <Download aria-hidden="true" className="size-3.5 text-muted" />
               Esporta CSV
             </button>
             <button
               type="button"
               onClick={() => window.print()}
               disabled={lineCount === 0}
-              className="flex h-9 items-center justify-center gap-1.5 rounded border border-line-strong bg-panel px-2 text-xs font-medium text-fg hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex h-9 items-center justify-center gap-1.5 rounded border border-control-border bg-panel px-2 text-xs font-medium text-fg hover:bg-panel-2 disabled:cursor-not-allowed disabled:opacity-40"
               title="Stampa preventivo d'ordine"
             >
-              <Printer className="size-3.5 text-muted" />
-              Stampa Preventivo
+              <Printer aria-hidden="true" className="size-3.5 text-muted" />
+              Stampa preventivo
             </button>
           </div>
           {state.orders.length > 0 && (

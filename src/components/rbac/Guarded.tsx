@@ -1,6 +1,6 @@
 "use client";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Lock } from "lucide-react";
 import type { Permission } from "@/types";
 import { can, ROLES } from "@/lib/rbac";
@@ -49,6 +49,7 @@ export function GuardedButton({
   const reason = !allowed ? `Permesso negato: ruolo ${ROLES[role].label}` : blockedReason;
   const { onClick, disabled: _ignored, ...buttonProps } = rest;
   void _ignored;
+  const tipId = useId();
 
   return (
     <span className={`tip inline-flex ${wrapperClassName}`}>
@@ -56,6 +57,7 @@ export function GuardedButton({
         type="button"
         {...buttonProps}
         aria-disabled={disabled}
+        aria-describedby={reason ? tipId : undefined}
         data-permission={permission}
         onClick={(e) => {
           if (disabled) {
@@ -70,7 +72,7 @@ export function GuardedButton({
         {children}
       </button>
       {reason && (
-        <span role="tooltip" className="tip-body rounded border border-line bg-panel px-2.5 py-2 text-left text-xs text-fg shadow-lg">
+        <span id={tipId} role="tooltip" className="tip-body rounded border border-line bg-panel px-2.5 py-2 text-left text-xs text-fg shadow-lg">
           <span className="block font-medium">{reason}</span>
           {!allowed && (
             <span className="mt-1.5 flex items-center gap-1.5 text-dim">
@@ -79,7 +81,6 @@ export function GuardedButton({
           )}
         </span>
       )}
-      {!allowed && <span className="sr-only">{reason}. Permesso richiesto: {permission}.</span>}
     </span>
   );
 }

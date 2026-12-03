@@ -85,8 +85,8 @@ function reducer(state: PortalState, action: Action): PortalState {
       return { ...state, cart: {} };
     case "SET_OVERRIDE": {
       const overrides = { ...state.overrides };
-      if (action.bp <= 0) delete overrides[action.key];
-      else overrides[action.key] = action.bp;
+      if (!Number.isFinite(action.bp) || action.bp <= 0) delete overrides[action.key];
+      else overrides[action.key] = Math.round(action.bp);
       return { ...state, overrides };
     }
     case "SET_VAT":

@@ -30,14 +30,17 @@ export function TopBar() {
         <span aria-hidden className="hidden h-4 w-px bg-line-strong sm:block" />
 
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <label htmlFor="role-select" className="shrink-0 text-dim">
+          <label htmlFor="role-select" className="shrink-0 text-dim md:hidden">
             Ruolo
           </label>
+          <span id="role-group-label" className="hidden shrink-0 text-dim md:inline">
+            Ruolo
+          </span>
           <select
             id="role-select"
             value={role}
             onChange={(e) => setRole(e.target.value as Role)}
-            className="h-8 min-w-0 flex-1 rounded border border-line-strong bg-panel px-2 text-base text-fg md:hidden"
+            className="h-8 min-w-0 flex-1 rounded border border-control-border bg-panel px-2 text-base text-fg md:hidden"
           >
             {ROLE_ORDER.map((r) => (
               <option key={r} value={r}>
@@ -45,7 +48,7 @@ export function TopBar() {
               </option>
             ))}
           </select>
-          <div role="group" aria-label="Ruolo" className="hidden items-center gap-0.5 rounded border border-line bg-panel/60 p-0.5 md:flex">
+          <div role="group" aria-labelledby="role-group-label" className="hidden items-center gap-0.5 rounded border border-line bg-panel/60 p-0.5 md:flex">
             {ROLE_ORDER.map((r) => {
               const active = r === role;
               return (
@@ -74,7 +77,7 @@ export function TopBar() {
             className="inline-flex h-8 items-center gap-1.5 rounded px-2 text-muted hover:bg-panel-2 hover:text-fg"
           >
             <RotateCcw aria-hidden className="size-3.5" />
-            <span className="sr-only sm:not-sr-only">Reset</span>
+            <span className="sr-only sm:not-sr-only">Ripristina</span>
           </button>
           <a
             href={REPO_URL}

@@ -40,7 +40,7 @@ export const API_ENDPOINTS: readonly ApiEndpointDoc[] = [
     path: "/api/v1/pricing/quote",
     summary: "Quotazione a scaglioni per SKU e quantità",
     description:
-      "Esegue lo stesso pricing engine del client (centesimi interi): listino → sconto contratto della P.IVA → scaglione volume. Margine e provvigione sono esposti solo all'Agente Commerciale.",
+      "Esegue lo stesso motore di calcolo prezzi del client (centesimi interi): listino → sconto contratto della P.IVA → scaglione volume. Margine e provvigione sono esposti solo all'Agente Commerciale.",
     roles: ["buyer", "tier1", "agent", "admin"],
     parameters: [
       { name: "sku", location: "query", type: "string", required: true, description: "Codice articolo." },
@@ -60,7 +60,7 @@ export const API_ENDPOINTS: readonly ApiEndpointDoc[] = [
     "contractUnitCents": 43740,
     "volumeTier": { "label": "10–49 pz", "discountBp": 800 },
     "netUnitCents": 40241,
-    "lineNetCents": 482892
+    "lineNetCents": 482890
   }
 }`,
     liveUrl: "/api/v1/pricing/quote?sku=VLK-CT03-24V&qty=12",

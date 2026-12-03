@@ -15,7 +15,7 @@ import { CodeBlock } from "@/components/CodeBlock";
 import { CopyButton } from "@/components/CopyButton";
 
 const dateTime = new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeStyle: "medium" });
-const dateOnly = new Intl.DateTimeFormat("it-IT", { dateStyle: "short" });
+const dateOnly = new Intl.DateTimeFormat("it-IT", { dateStyle: "short", timeZone: "UTC" });
 
 function Denied({ permission }: { permission: Permission }) {
   const { role } = usePortal();
@@ -115,14 +115,21 @@ function InvoicesSection() {
     );
 
   if (state.invoices.length === 0) {
-    return <p className="px-4 py-8 text-center text-sm text-muted">Nessuna fattura. Invia un ordine con un ruolo cliente o agente.</p>;
+    return (
+      <div className="px-4 py-8 text-center">
+        <p className="text-sm text-muted">Nessuna fattura emessa. Invia un ordine con un ruolo cliente o agente.</p>
+        <Link href="/" className="mt-1 inline-block text-sm font-medium text-info hover:underline">
+          Vai al catalogo
+        </Link>
+      </div>
+    );
   }
 
   const xmlButton = (inv: Invoice) => (
     <GuardedButton
       permission="invoice:export_xml"
       onClick={() => downloadXml(inv)}
-      className="inline-flex h-9 items-center gap-1.5 rounded border border-line-strong px-2.5 text-[13px] text-fg hover:border-fg"
+      className="inline-flex h-9 items-center gap-1.5 rounded border border-control-border px-2.5 text-[13px] text-fg hover:border-fg"
       aria-label={`Scarica XML FatturaPA ${inv.number}`}
     >
       <Download aria-hidden className="size-4" /> XML
@@ -193,7 +200,7 @@ function InvoicesSection() {
                       type="button"
                       onClick={() => setSelectedId(inv.id)}
                       aria-pressed={selected?.id === inv.id}
-                      className="num text-left font-medium text-info hover:underline"
+                      className="num inline-flex min-h-6 items-center text-left font-medium text-info hover:underline"
                     >
                       {inv.number}
                     </button>
@@ -242,9 +249,11 @@ function InvoicesSection() {
 function WebhookRow({ entry }: { entry: WebhookLogEntry }) {
   const { replayWebhook } = usePortal();
   const [busy, setBusy] = useState(false);
+  const [replayError, setReplayError] = useState<string | null>(null);
 
   async function replay() {
     setBusy(true);
+    setReplayError(null);
     try {
       // Stripe ritrasmette lo stesso evento (stesso event.id) con una nuova firma.
       const resigned = await signEvent(entry.webhook.event, Math.floor(Date.now() / 1000));
@@ -254,6 +263,8 @@ function WebhookRow({ entry }: { entry: WebhookLogEntry }) {
         body: resigned.payload,
       });
       replayWebhook({ ...resigned, verified: resigned.verified && res.status === 200 }, entry.orderCode, entry.companyId);
+    } catch {
+      setReplayError("Endpoint webhook non raggiungibile. Riprova.");
     } finally {
       setBusy(false);
     }
@@ -280,13 +291,18 @@ function WebhookRow({ entry }: { entry: WebhookLogEntry }) {
           permission="webhook:replay"
           blockedReason={busy ? "Ritrasmissione in corso" : null}
           onClick={replay}
-          className="inline-flex h-9 items-center gap-1.5 rounded border border-line-strong px-2.5 text-[13px] text-fg hover:border-fg"
+          className="inline-flex h-9 items-center gap-1.5 rounded border border-control-border px-2.5 text-[13px] text-fg hover:border-fg"
         >
-          <Repeat aria-hidden className="size-4" /> Replay
+          <Repeat aria-hidden className="size-4" /> {busy ? "Invio…" : "Replay"}
         </GuardedButton>
       </div>
+      {replayError && (
+        <p role="alert" className="mt-1.5 text-xs text-danger">
+          {replayError}
+        </p>
+      )}
       <details className="mt-1.5">
-        <summary className="cursor-pointer text-xs text-dim hover:text-fg">Payload e firma</summary>
+        <summary className="inline-flex min-h-7 cursor-pointer items-center text-xs text-dim hover:text-fg">Payload e firma</summary>
         <p className="mono mt-1 break-all text-[11px] text-dim">
           {entry.eventId} · Stripe-Signature: {entry.webhook.signatureHeader}
         </p>
@@ -309,7 +325,7 @@ function WebhookSection() {
     );
 
   return state.webhookLog.length === 0 ? (
-    <p className="px-4 py-8 text-center text-sm text-muted">Nessun evento ricevuto.</p>
+    <p className="px-4 py-8 text-center text-sm text-muted">Nessun evento ricevuto. Gli eventi compaiono dopo l&apos;invio di un ordine dal catalogo.</p>
   ) : (
     <ul className="divide-y divide-line">
       {state.webhookLog.map((e) => (
@@ -326,7 +342,7 @@ function WebhookMeta() {
   const duplicates = state.webhookLog.length - processed;
   return (
     <span className="num">
-      {processed} elaborati · {duplicates} duplicati ignorati
+      {processed} {processed === 1 ? "elaborato" : "elaborati"} · {duplicates} {duplicates === 1 ? "duplicato ignorato" : "duplicati ignorati"}
     </span>
   );
 }
@@ -342,9 +358,9 @@ export function AdminPanel() {
         <InvoicesSection />
       </Section>
       <Section id="webhooks-title" title="Notifiche Stripe" meta={<WebhookMeta />}>
-        <details className="border-b border-line px-4 py-2 text-[13px] text-dim">
-          <summary className="cursor-pointer hover:text-fg">Come funziona il replay</summary>
-          <p className="mt-1 max-w-2xl">
+        <details className="border-b border-line px-4 text-[13px] text-dim">
+          <summary className="inline-flex min-h-9 cursor-pointer items-center hover:text-fg">Come funziona il replay</summary>
+          <p className="mt-1 pb-2 max-w-2xl">
             Ogni evento è deduplicato su <span className="mono">event.id</span>. Il replay ritrasmette lo stesso evento con una nuova firma: il server
             risponde 200 ma lo ignora.
           </p>

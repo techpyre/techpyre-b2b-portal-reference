@@ -63,9 +63,15 @@ export function PolicyPanel() {
                     return (
                       <td key={r} className={`px-2 py-2 text-center ${r === role ? "bg-amber/[0.05]" : ""}`}>
                         {ok ? (
-                          <Check aria-label="concesso" className="mx-auto size-4 text-ok" />
+                          <>
+                            <Check aria-hidden="true" className="mx-auto size-4 text-ok" />
+                            <span className="sr-only">Concesso</span>
+                          </>
                         ) : (
-                          <Minus aria-label="negato" className="mx-auto size-4 text-line-strong" />
+                          <>
+                            <Minus aria-hidden="true" className="mx-auto size-4 text-dim" />
+                            <span className="sr-only">Negato</span>
+                          </>
                         )}
                       </td>
                     );

@@ -49,7 +49,7 @@ function QtyStepper({ product, disabledReason }: { product: Product; disabledRea
   const inputId = useId();
   const disabled = disabledReason !== null;
   const btn =
-    "flex size-11 shrink-0 items-center justify-center rounded border border-line-strong bg-panel text-muted hover:border-fg hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 lg:size-8";
+    "flex size-11 shrink-0 items-center justify-center rounded border border-control-border bg-panel text-muted hover:border-fg hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 lg:size-8";
   return (
     <div className="flex items-center gap-1" title={disabledReason ?? undefined}>
       <button
@@ -75,7 +75,7 @@ function QtyStepper({ product, disabledReason }: { product: Product; disabledRea
         disabled={disabled}
         onChange={(e) => setQty(product.sku, e.target.value === "" ? 0 : Number(e.target.value))}
         className={`num h-11 w-16 rounded border bg-panel px-2 text-center text-base text-fg placeholder:text-dim disabled:opacity-40 lg:h-8 lg:text-sm ${
-          qty > 0 ? "border-fg" : "border-line-strong"
+          qty > 0 ? "border-fg" : "border-control-border"
         }`}
       />
       <button
@@ -115,7 +115,7 @@ function OverrideInput({ product, tier, quantity }: { product: Product; tier: Pr
           aria-invalid={invalid}
           aria-describedby={`${inputId}-msg`}
           className={`num h-10 w-20 rounded border bg-panel px-2 text-right text-base text-fg lg:h-8 lg:w-16 lg:text-sm ${
-            invalid ? "border-danger" : bp > 0 ? "border-info" : "border-line-strong"
+            invalid ? "border-danger" : bp > 0 ? "border-info" : "border-control-border"
           }`}
         />
         <span className="text-xs text-dim">%</span>
@@ -236,27 +236,35 @@ export function CatalogPanel() {
   const handleQuickAdd = (skuOverride?: string) => {
     const target = (skuOverride || quickSku).trim().toUpperCase();
     if (!target) return;
+    if (quickFeedbackTimerRef.current !== null) {
+      window.clearTimeout(quickFeedbackTimerRef.current);
+      quickFeedbackTimerRef.current = null;
+    }
     const match =
       PRODUCTS.find((p) => p.sku.toUpperCase() === target) ??
       PRODUCTS.find((p) => p.sku.toUpperCase().includes(target));
     if (!match) {
-      setQuickFeedback({ type: "error", message: `Articolo SKU «${target}» non a catalogo.` });
+      setQuickFeedback({
+        type: "error",
+        message: `Codice «${target}» non trovato a catalogo. Verifica lo SKU o scegli dai suggerimenti.`,
+      });
       return;
     }
     if (!can(role, "cart:edit")) {
-      setQuickFeedback({ type: "error", message: deniedReason(role, "cart:edit") ?? "Modifica carrello in sola consultazione." });
+      setQuickFeedback({
+        type: "error",
+        message: deniedReason(role, "cart:edit") ?? "Il ruolo attivo consente solo la consultazione del catalogo.",
+      });
       return;
     }
-    const addCount = Math.max(1, quickQty || 1);
+    const addCount = Number.isFinite(quickQty) ? Math.max(1, Math.min(100_000, Math.floor(quickQty))) : 1;
     const existing = state.cart[match.sku] ?? 0;
     setQty(match.sku, existing + addCount);
-    setQuickFeedback({ type: "success", message: `Aggiunto a carrello: ${match.sku} (+${addCount} pz)` });
+    const unit = match.unitOfMeasure === "MT" ? "m" : "pz";
+    setQuickFeedback({ type: "success", message: `Aggiunto al carrello: ${match.sku} (+${addCount} ${unit})` });
     setQuickSku("");
     setQuickQty(1);
     setSuggestionsOpen(false);
-    if (quickFeedbackTimerRef.current !== null) {
-      window.clearTimeout(quickFeedbackTimerRef.current);
-    }
     quickFeedbackTimerRef.current = window.setTimeout(() => {
       quickFeedbackTimerRef.current = null;
       setQuickFeedback(null);
@@ -281,27 +289,30 @@ export function CatalogPanel() {
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-semibold uppercase tracking-wider text-fg">
-                  Aggiunta Rapida SKU
+                  Aggiunta rapida SKU
                 </span>
                 <span className="hidden text-[11px] text-dim sm:inline">
                   (inserisci codice o lettore barcode e premi <kbd className="rounded border border-line bg-panel px-1 text-[10px]">Invio</kbd>)
                 </span>
               </div>
-              {quickFeedback && (
-                <div
-                  role="status"
-                  className={`flex items-center gap-1.5 text-xs font-medium ${
-                    quickFeedback.type === "success" ? "text-ok" : "text-danger"
-                  }`}
-                >
-                  {quickFeedback.type === "success" ? (
-                    <Check className="size-3.5" />
-                  ) : (
-                    <AlertCircle className="size-3.5" />
-                  )}
-                  {quickFeedback.message}
-                </div>
-              )}
+              <div
+                role="status"
+                aria-live="polite"
+                className={`flex items-center gap-1.5 text-xs font-medium ${
+                  quickFeedback ? (quickFeedback.type === "success" ? "text-ok" : "text-danger") : "sr-only"
+                }`}
+              >
+                {quickFeedback && (
+                  <>
+                    {quickFeedback.type === "success" ? (
+                      <Check aria-hidden="true" className="size-3.5" />
+                    ) : (
+                      <AlertCircle aria-hidden="true" className="size-3.5" />
+                    )}
+                    {quickFeedback.message}
+                  </>
+                )}
+              </div>
             </div>
 
             <form
@@ -318,6 +329,10 @@ export function CatalogPanel() {
                 <input
                   id={quickSkuId}
                   type="text"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={suggestionsOpen && skuSuggestions.length > 0}
+                  aria-controls={`${quickSkuId}-list`}
                   value={quickSku}
                   onChange={(e) => {
                     setQuickSku(e.target.value);
@@ -325,16 +340,23 @@ export function CatalogPanel() {
                   }}
                   onFocus={() => setSuggestionsOpen(true)}
                   placeholder="Es. VLK-RAC-2353-12L o VLK-CT03"
-                  className="h-9 w-full rounded border border-line bg-panel px-3 text-sm font-mono text-fg placeholder:text-dim placeholder:font-sans focus:border-fg focus:outline-none"
+                  className="h-11 w-full rounded border border-control-border bg-panel px-3 text-base font-mono text-fg placeholder:text-dim placeholder:font-sans focus:border-fg sm:h-9 sm:text-sm"
                 />
 
                 {/* Autocomplete suggestions dropdown */}
                 {suggestionsOpen && skuSuggestions.length > 0 && (
-                  <ul className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-md border border-line-strong bg-panel shadow-xl">
+                  <ul
+                    id={`${quickSkuId}-list`}
+                    role="listbox"
+                    aria-label="Suggerimenti SKU"
+                    className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-md border border-line-strong bg-panel shadow-xl"
+                  >
                     {skuSuggestions.map((item) => (
-                      <li key={item.sku}>
+                      <li key={item.sku} role="presentation">
                         <button
                           type="button"
+                          role="option"
+                          aria-selected={false}
                           onClick={() => {
                             setQuickSku(item.sku);
                             setSuggestionsOpen(false);
@@ -358,18 +380,22 @@ export function CatalogPanel() {
                 <input
                   id={quickQtyId}
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   max={100000}
                   value={quickQty}
-                  onChange={(e) => setQuickQty(Math.max(1, Number(e.target.value || 1)))}
-                  className="num h-9 w-18 rounded border border-line bg-panel px-2 text-center text-sm text-fg focus:border-fg focus:outline-none"
+                  onChange={(e) => {
+                    const parsed = Number(e.target.value || 1);
+                    setQuickQty(Number.isFinite(parsed) ? Math.max(1, Math.min(100_000, Math.floor(parsed))) : 1);
+                  }}
+                  className="num h-11 w-18 rounded border border-control-border bg-panel px-2 text-center text-base text-fg focus:border-fg sm:h-9 sm:text-sm"
                 />
                 <button
                   type="submit"
                   disabled={!quickSku.trim()}
-                  className="flex h-9 items-center gap-1 rounded bg-fg px-3.5 text-xs font-semibold text-panel hover:bg-fg/90 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex h-11 items-center gap-1 rounded bg-fg px-3.5 text-xs font-semibold text-panel hover:bg-fg/90 disabled:opacity-40 disabled:cursor-not-allowed sm:h-9"
                 >
-                  <Plus className="size-3.5" />
+                  <Plus aria-hidden="true" className="size-3.5" />
                   Aggiungi
                 </button>
               </div>
@@ -388,7 +414,7 @@ export function CatalogPanel() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Cerca codice o descrizione (es. CETOP)"
-                className="h-11 w-full rounded border border-line-strong bg-panel pl-9 pr-3 text-base text-fg placeholder:text-dim sm:h-9 sm:text-sm"
+                className="h-11 w-full rounded border border-control-border bg-panel pl-9 pr-3 text-base text-fg placeholder:text-dim sm:h-9 sm:text-sm"
               />
             </div>
             <div>
@@ -399,7 +425,7 @@ export function CatalogPanel() {
                 id={categoryId}
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ProductCategory | "all")}
-                className="h-11 w-full rounded border border-line-strong bg-panel px-2.5 text-base text-fg sm:h-9 sm:w-auto sm:text-sm"
+                className="h-11 w-full rounded border border-control-border bg-panel px-2.5 text-base text-fg sm:h-9 sm:w-auto sm:text-sm"
               >
                 <option value="all">Tutte le categorie</option>
                 {CATEGORIES.map((c) => (
@@ -412,7 +438,7 @@ export function CatalogPanel() {
             <div
               role="group"
               aria-label="Disponibilità"
-              className="grid grid-cols-3 rounded border border-line-strong bg-panel-2 p-0.5 sm:col-span-2 sm:flex lg:col-span-1"
+              className="grid grid-cols-3 rounded border border-control-border bg-panel-2 p-0.5 sm:col-span-2 sm:flex lg:col-span-1"
             >
               {AVAILABILITY_OPTIONS.map((o) => (
                 <button
@@ -504,11 +530,13 @@ export function CatalogPanel() {
                         <button
                           type="button"
                           onClick={() => setSelectedProduct(p)}
-                          className="inline-flex items-center gap-1 rounded border border-line bg-panel px-1.5 py-0.5 text-[11px] font-medium text-dim hover:border-fg hover:text-fg"
+                          className="inline-flex min-h-7 items-center gap-1 rounded border border-control-border bg-panel px-2 py-1 text-xs font-medium text-dim hover:border-fg hover:text-fg"
                           title={`Visualizza scheda tecnica ${p.sku}`}
                         >
-                          <FileText className="size-3 text-info" />
-                          <span>Scheda</span>
+                          <FileText aria-hidden="true" className="size-3 text-info" />
+                          <span>
+                            Scheda<span className="sr-only"> tecnica {p.sku}</span>
+                          </span>
                         </button>
                       </div>
                       <span className="mt-0.5 block font-medium leading-snug text-fg">{p.name}</span>
@@ -557,7 +585,7 @@ export function CatalogPanel() {
                     {/* Margine e provvigione */}
                     {showMargin && (
                       <td className="mt-1 flex items-center justify-between text-xs lg:mt-0 lg:table-cell lg:px-3 lg:py-3 lg:align-top lg:whitespace-nowrap lg:text-right">
-                        <span className="text-dim lg:hidden">Margine / Provvigione:</span>
+                        <span className="text-dim lg:hidden">Margine · provvigione:</span>
                         <div className="text-right">
                           <span
                             className={`block font-medium ${

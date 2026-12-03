@@ -15,14 +15,14 @@ export function Footer() {
             .
           </span>
         </p>
-        <nav aria-label="Link secondari" className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link href="/permessi" className="hover:text-fg">
+        <nav aria-label="Link secondari" className="flex flex-wrap gap-x-4 gap-y-2">
+          <Link href="/permessi" className="inline-flex min-h-7 items-center hover:text-fg">
             Permessi
           </Link>
-          <Link href="/architettura" className="hover:text-fg">
+          <Link href="/architettura" className="inline-flex min-h-7 items-center hover:text-fg">
             Architettura e API
           </Link>
-          <a href={REPO_URL} className="hover:text-fg">
+          <a href={REPO_URL} className="inline-flex min-h-7 items-center hover:text-fg">
             Codice sorgente (MIT)
           </a>
         </nav>

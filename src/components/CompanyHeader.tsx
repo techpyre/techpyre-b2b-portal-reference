@@ -33,17 +33,16 @@ function CustomerSwitch() {
 
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm">
-      <span className="shrink-0 text-dim">{canSwitch ? "Ordina per" : "Cliente"}</span>
       {canSwitch ? (
         <>
-          <label htmlFor="company-select" className="sr-only">
-            Cliente per cui ordinare
+          <label htmlFor="company-select" className="shrink-0 text-dim">
+            Ordina per<span className="sr-only"> cliente</span>
           </label>
           <select
             id="company-select"
             value={company.id}
             onChange={(e) => setCompany(e.target.value as CompanyId)}
-            className="h-9 min-w-0 max-w-full flex-1 truncate rounded border border-line-strong bg-panel px-2 text-base font-medium text-fg sm:h-8 sm:max-w-[18rem] sm:text-sm"
+            className="h-9 min-w-0 max-w-full flex-1 truncate rounded border border-control-border bg-panel px-2 text-base font-medium text-fg sm:h-8 sm:max-w-[18rem] sm:text-sm"
           >
             {(Object.keys(COMPANIES) as CompanyId[]).map((id) => (
               <option key={id} value={id}>
@@ -53,9 +52,12 @@ function CustomerSwitch() {
           </select>
         </>
       ) : (
-        <span className="truncate font-medium text-fg" title={`${company.legalName} · ${company.vatNumber}`}>
-          {company.legalName}
-        </span>
+        <>
+          <span className="shrink-0 text-dim">Cliente</span>
+          <span className="truncate font-medium text-fg" title={`${company.legalName} · ${company.vatNumber}`}>
+            {company.legalName}
+          </span>
+        </>
       )}
       <span className="hidden shrink-0 text-dim lg:inline">
         · <span className="num">{company.vatNumber}</span> · {tier.label}
